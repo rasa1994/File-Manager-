@@ -1,26 +1,25 @@
 module;
 
-export module CopyFinderModule;
+#include <algorithm>
+#include <concepts>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <list>
+#include <numeric>
+#include <ranges>
+#include <set>
+#include <thread>
+#include <unordered_map>
+#include <vector>
 
-export import <iostream>;
-export import <filesystem>;
-import <vector>;
-import <concepts>;
-export import <unordered_map>;
-export import <set>;
-export import <fstream>;
-import <algorithm>;
-import <numeric>;
-import <fstream>;
-import <list>;
-import <ranges>;
-import <thread>;
+export module CopyFinderModule;
 
 struct FileInfo
 {
 	long long fileSize;
 	std::string filePath;
-	constexpr bool operator < (const FileInfo& other) const
+	constexpr bool operator<(const FileInfo& other) const
 	{
 		if (other.fileSize == fileSize)
 			return filePath == other.filePath;
@@ -28,7 +27,7 @@ struct FileInfo
 		return fileSize < other.fileSize;
 	}
 
-	constexpr bool operator == (const FileInfo& other) const
+	constexpr bool operator==(const FileInfo& other) const
 	{
 		if (other.fileSize == fileSize)
 			return filePath == other.filePath;
@@ -42,18 +41,18 @@ std::unordered_map<std::string, std::multiset<FileInfo>> files;
 std::vector<std::string> copiesForDelete;
 std::vector<std::thread> threadsForDuplicates;
 
-
 std::string GetFileExtension(const std::string& file);
 bool CompareFile(const std::string& file1, const std::string& file2);
 
-void ThreadHelper(const std::string& extension, std::unordered_map<std::string, std::unordered_map<std::string, std::vector<std::string>>>& copiesOfElems)
+void ThreadHelper(const std::string& extension,
+				  std::unordered_map<std::string, std::unordered_map<std::string, std::vector<std::string>>>& copiesOfElems)
 {
 	const auto& elements = files[extension];
 	std::list<FileInfo> filesWithInfos;
 
 	for (const auto& elem : elements)
 		filesWithInfos.push_back(elem);
-	
+
 	copiesOfElems[extension] = std::unordered_map<std::string, std::vector<std::string>>();
 	for (auto listIterator = filesWithInfos.begin(); listIterator != filesWithInfos.end(); ++listIterator)
 	{
@@ -78,9 +77,7 @@ void ThreadHelper(const std::string& extension, std::unordered_map<std::string, 
 			{
 				++innerIt;
 			}
-
 		}
-
 	}
 }
 
@@ -90,7 +87,7 @@ template <typename T>
 concept DirectoryEntry = std::same_as<T, directory_entry>;
 
 template <typename T>
-requires DirectoryEntry<T>
+	requires DirectoryEntry<T>
 void AddFileToListOfFiles(const T& fileIt)
 {
 	if (!fileIt.is_directory())
@@ -112,9 +109,7 @@ void AddFileToListOfFiles(const T& fileIt)
 	}
 }
 
-
-export
-{
+export {
 	std::string GetFileExtension(const std::string& file)
 	{
 		return path(file).extension().string();
@@ -143,13 +138,11 @@ export
 			f1.seekg(0);
 			f2.seekg(0);
 
-			return std::equal(std::istreambuf_iterator<char>(f1.rdbuf()),
-				std::istreambuf_iterator<char>(),
-				std::istreambuf_iterator<char>(f2.rdbuf()));
+			return std::equal(std::istreambuf_iterator<char>(f1.rdbuf()), std::istreambuf_iterator<char>(),
+							  std::istreambuf_iterator<char>(f2.rdbuf()));
 		}
 		return false;
 	}
-
 
 	void PrintFiles()
 	{
@@ -167,7 +160,6 @@ export
 		std::cout << std::boolalpha;
 		std::cout << CompareFile(filesElements[0], filesElements[1]);
 	}
-
 
 	void LoadAllFiles(bool recursive, const std::string_view& path = ".")
 	{
@@ -190,7 +182,7 @@ export
 	}
 
 	void ListAllFiles(bool recursive = false, const std::string& path = ".")
-	{ 
+	{
 		if (files.empty())
 			LoadAllFiles(recursive, path);
 	}
@@ -204,12 +196,8 @@ export
 		// too complex
 		std::unordered_map<std::string, std::unordered_map<std::string, std::vector<std::string>>> copiesOfElems;
 
-		std::erase_if(files, [extensions](const auto& fileValue) 
-			{
-				return !extensions.contains(fileValue.first);
-			});
+		std::erase_if(files, [extensions](const auto& fileValue) { return !extensions.contains(fileValue.first); });
 
-		
 		for (const auto& elems : std::ranges::views::keys(files))
 		{
 			threadsForDuplicates.emplace_back(&ThreadHelper, elems, std::ref(copiesOfElems));
@@ -243,10 +231,8 @@ export
 				}
 			}
 
-
 			out.close();
 		}
-
 	}
 
 	void DeleteAllCopies()
@@ -288,7 +274,6 @@ export
 				rename(pathIt.path().c_str(), newName.c_str());
 			}
 		}
-
 	}
 
 	void SearchFiles(const std::string& path, const std::string& prefix, const std::string& suffix, const std::string& infix)
@@ -298,7 +283,7 @@ export
 			auto fileName = it.path().filename().string();
 
 			for (auto& ch : fileName)
-				ch = std::tolower(ch);
+				ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
 
 			bool ok = true;
 			if (!prefix.empty())
@@ -306,7 +291,7 @@ export
 				std::string lowerPrefix;
 
 				for (const auto& a : prefix)
-					lowerPrefix.push_back(std::tolower(a));
+					lowerPrefix.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(a))));
 
 				ok &= fileName.find(lowerPrefix) == 0;
 				if (!ok)
@@ -317,7 +302,7 @@ export
 				std::string lowerInfix;
 
 				for (const auto& a : infix)
-					lowerInfix.push_back(std::tolower(a));
+					lowerInfix.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(a))));
 
 				ok &= fileName.find(lowerInfix) != std::string::npos;
 				if (!ok)
@@ -328,7 +313,7 @@ export
 				std::string lowerSuffix;
 
 				for (const auto& a : lowerSuffix)
-					lowerSuffix.push_back(std::tolower(a));
+					lowerSuffix.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(a))));
 
 				auto pos = fileName.find(lowerSuffix);
 				ok &= (pos != std::string::npos && pos == (fileName.size() - lowerSuffix.size()));
@@ -381,7 +366,8 @@ export
 						ok = true;
 					}
 				} while (!ok);
-			}; break;
+			};
+			break;
 			case 2:
 			{
 				bool ok = true;
@@ -409,7 +395,8 @@ export
 						std::string inInner;
 						std::cin >> inInner;
 						extensions[inInner] = true;
-					} break;
+					}
+					break;
 					case 2:
 					{
 						ListAllDuplicates(extensions, false, currentPath);
@@ -420,12 +407,16 @@ export
 						std::cin >> inDelete;
 						switch (inDelete)
 						{
-						case 1: { DeleteAllCopies(); };
+						case 1:
+						{
+							DeleteAllCopies();
+						};
 						default:
 							ok = false;
 							break;
 						}
-					} break;
+					}
+					break;
 					case 3:
 					{
 						ListAllDuplicates(extensions, true, currentPath);
@@ -436,25 +427,30 @@ export
 						std::cin >> inDelete;
 						switch (inDelete)
 						{
-						case 1: { DeleteAllCopies(); };
+						case 1:
+						{
+							DeleteAllCopies();
+						};
 						default:
 							ok = false;
 							break;
 						}
-					} break;
-					case 4: {
+					}
+					break;
+					case 4:
+					{
 
 						extensions.clear();
-
-					} break;
+					}
+					break;
 					default:
 						ok = false;
 						break;
 					}
 
-
 				} while (ok);
-			} break;
+			}
+			break;
 			case 3:
 			{
 				std::string prefix;
@@ -475,26 +471,32 @@ export
 					{
 						std::cout << "Input extension" << std::endl;
 						std::cin >> extension;
-					}break;
+					}
+					break;
 					case 2:
 					{
 						std::cout << "Input prefix" << std::endl;
 						std::cin >> prefix;
-					}break;
+					}
+					break;
 					case 3:
 					{
 						ok = false;
 						RenameFiles(currentPath, prefix, extension, nthToBeRemoved);
-					}break;
+					}
+					break;
 					case 4:
 					{
 						std::cout << "Input which nth file will be removed" << std::endl;
 						std::cin >> nthToBeRemoved;
-					}break;
-					default: break;
+					}
+					break;
+					default:
+						break;
 					}
 				} while (ok);
-			}break;
+			}
+			break;
 			case 4:
 			{
 				bool ok = true;
@@ -506,7 +508,6 @@ export
 					std::cout << "Press 3: to input infix" << std::endl;
 					std::cout << "Press 4: to search" << std::endl;
 
-
 					if (!prefix.empty() || !infix.empty() || !infix.empty())
 					{
 						std::cout << "Files to be searched are like " << prefix << "__" << infix << "__" << suffix << std::endl;
@@ -515,26 +516,27 @@ export
 					std::cin >> inInner;
 					switch (inInner)
 					{
-					case 1: {
+					case 1:
+					{
 
 						std::cout << "Type new prefix" << std::endl;
 						std::cin >> prefix;
-
-					} break;
-					case 2: {
-
+					}
+					break;
+					case 2:
+					{
 
 						std::cout << "Type new sufix" << std::endl;
 						std::cin >> suffix;
-
-					} break;
-					case 3: {
-
+					}
+					break;
+					case 3:
+					{
 
 						std::cout << "Type new infix" << std::endl;
 						std::cin >> infix;
-
-					} break;
+					}
+					break;
 					case 4:
 					{
 						SearchFiles(currentPath, prefix, suffix, infix);
@@ -544,12 +546,11 @@ export
 						break;
 					}
 				} while (ok);
+			}
+			break;
 
-			}break;
-
-
-
-			default: std::cout << "WRONG INPUT!" << std::endl;
+			default:
+				std::cout << "WRONG INPUT!" << std::endl;
 			}
 		}
 	}

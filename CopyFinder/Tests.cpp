@@ -1,5 +1,8 @@
 
 #include "gtest/gtest.h"
+#include <cstdio>
+#include <fstream>
+#include <string>
 import CopyFinderModule;
 
 TEST(GetFileExtensionTest, Test1)
@@ -81,8 +84,10 @@ TEST(Compare, Test8)
 		out.close();
 		out2.close();
 		bool result = CompareFile(file1, file2);
-		if (remove(file1.c_str()) != 0) FAIL();
-		if (remove(file2.c_str()) != 0) FAIL();
+		if (remove(file1.c_str()) != 0)
+			FAIL();
+		if (remove(file2.c_str()) != 0)
+			FAIL();
 		EXPECT_FALSE(result);
 	}
 	else
@@ -104,8 +109,10 @@ TEST(Compare, Test9)
 		out.close();
 		out2.close();
 		bool result = CompareFile(file1, file2);
-		if (remove(file1.c_str()) != 0) FAIL();
-		if (remove(file2.c_str()) != 0) FAIL();
+		if (remove(file1.c_str()) != 0)
+			FAIL();
+		if (remove(file2.c_str()) != 0)
+			FAIL();
 		EXPECT_TRUE(result);
 	}
 	else

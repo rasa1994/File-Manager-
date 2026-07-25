@@ -1,14 +1,16 @@
+#include <iostream>
+
 import CopyFinderModule;
 
 int ResultRunTests();
 
-auto main(int nargs, char**args) -> int
+auto main([[maybe_unused]] int nargs, [[maybe_unused]] char** args) -> int
 {
-	if (!ResultRunTests())
+	if (ResultRunTests())
 	{
 		std::cout << "Tests failed!" << std::endl;
 		return 1;
 	}
-	//StartProgram(args);
+	// StartProgram(args);
 	return 0;
 }
