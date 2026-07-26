@@ -89,6 +89,26 @@ in place (not wired as a hard build gate, since most findings duplicate already-
 branch work below) and will type-check ordinary, non-module-importing code; full coverage isn't
 achievable while this project uses an MSVC-compiled named module.
 
+## dev/01-characterization-tests status: done
+Added 13 new tests (via temp dirs + captured stdout, since `files`/`copiesForDelete`/
+`threadsForDuplicates` aren't exported) covering `ListAllDuplicates`/`DeleteAllCopies`,
+`RenameFiles`, `SearchFiles`, `PrintFiles`, and `ListAllFiles`'s caching quirk — the previously
+0%-covered core logic. Suite is now 22 tests total; 20 run by default (all green), and 2 are
+`DISABLED_` regression tests for real crash bugs confirmed empirically during this branch (see
+below) — re-enable them once the corresponding fix branch lands, at which point they become the
+proof the fix holds.
+
+Two bugs already listed below turned out to be worse than "known issue" — both are confirmed,
+reproducible **crashes**, not just latent UB:
+- The `ThreadHelper` data race isn't theoretical: `ListAllDuplicatesTest.
+  DISABLED_ConcurrentExtensionScanStressTest` reliably crashes the process (access violation)
+  after a handful of iterations when run with the `DISABLED_` prefix removed. No ThreadSanitizer
+  needed to prove it — ordinary repetition under a normal Debug build does it.
+- `PrintFiles` has no bounds check before indexing `filesElements[0]`/`[1]` — confirmed to crash
+  ("vector subscript out of range") whenever fewer than two files are loaded.
+  `PrintFilesTest.DISABLED_CrashesWithFewerThanTwoFilesLoaded` reproduces it on demand. This is a
+  new finding from this branch, not in the original audit.
+
 ## Known issues found during audit
 Fixed in dev/00 (mechanical, warnings-as-errors/CTest-forced fixes, no behavior redesign):
 - **Inverted test-result check (real bug)**: `Main.cpp`'s `main()` did
@@ -101,14 +121,20 @@ Fixed in dev/00 (mechanical, warnings-as-errors/CTest-forced fixes, no behavior 
   `static_cast<unsigned char>`/`static_cast<char>` at all four call sites.
 
 Not yet fixed — track through the branches below:
-- **Data race (real bug, not style)**: `ThreadHelper` in `CopyFinderModule.ixx` spawns one raw
-  `std::thread` per extension; all threads write into the same `unordered_map` `copiesOfElems`
-  via `operator[]` with no synchronization. Concurrent `operator[]` writes to one `unordered_map`
-  from multiple threads is UB. Target: dev/05, guarded by a test added in dev/01.
+- **Data race (confirmed crash, not just theoretical UB)**: `ThreadHelper` in
+  `CopyFinderModule.ixx` spawns one raw `std::thread` per extension; all threads write into the
+  same `unordered_map` `copiesOfElems` via `operator[]` with no synchronization. Reliably crashes
+  under stress (verified in dev/01 — see `ListAllDuplicatesTest.
+  DISABLED_ConcurrentExtensionScanStressTest`). Target: dev/05; re-enable that test once fixed.
 - `SearchFiles`: suffix-lowercasing loop iterates over the (empty) destination string instead of
-  `suffix` — suffix filtering is dead code today. Deliberately left as-is in dev/00 (behavior
-  bug, not a build/warning blocker) — fix in dev/01 alongside a characterization test that
-  captures the intended behavior.
+  `suffix` — suffix filtering is dead code today. Deliberately left unfixed in dev/01 (that branch
+  was scoped to adding test coverage, not behavior changes); the current broken behavior is
+  captured by an *active* test, `SearchFilesTest.SuffixFilterCurrentlyMatchesNothing` — when this
+  is fixed, that test must be rewritten to assert the file IS found, not just deleted.
+- **`PrintFiles` OOB crash (confirmed, found in dev/01)**: indexes `filesElements[0]`/`[1]` with
+  no check that at least two files were loaded; crashes ("vector subscript out of range") with
+  fewer than two. Reproduced by `PrintFilesTest.DISABLED_CrashesWithFewerThanTwoFilesLoaded`.
+  Natural fit for dev/02 (touches the same global-state cleanup); re-enable that test once fixed.
 - `StartProgram`: missing `break` after `case 1:` in two nested switches (falls through to
   `default`); currently harmless by luck.
 - `FileInfo::operator<` isn't a real strict weak ordering (two different-size-... same-size,
